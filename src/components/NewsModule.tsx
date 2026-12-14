@@ -1,8 +1,24 @@
-import { Eye, EyeOff, Newspaper, Pencil, Plus, Search, Star, Trash2, X } from 'lucide-react';
-import { FormEvent, useMemo, useState } from 'react';
+import {
+  Download,
+  Eye,
+  EyeOff,
+  FileText,
+  ImagePlus,
+  Newspaper,
+  Paperclip,
+  Pencil,
+  Plus,
+  RotateCw,
+  Search,
+  Star,
+  Trash2,
+  Upload,
+  X,
+} from 'lucide-react';
+import { ChangeEvent, FormEvent, useMemo, useState } from 'react';
 import { TODAY_ISO } from '../data/seedData';
-import { NewsCategory, SchoolNews } from '../types/sisko';
-import { formatTanggalIndo } from '../utils/formatters';
+import { NewsAttachment, NewsCategory, SchoolNews } from '../types/sisko';
+import { formatFileSize, formatTanggalIndo } from '../utils/formatters';
 
 interface NewsModuleProps {
   news: SchoolNews[];
@@ -31,6 +47,8 @@ const IMAGE_PRESETS = [
   },
 ];
 
+const MAX_ATTACHMENT_BYTES = 1.5 * 1024 * 1024; // 1.5 MB per file
+
 const EMPTY_FORM: Omit<SchoolNews, 'id'> = {
   judul: '',
   ringkasan: '',
@@ -39,9 +57,97 @@ const EMPTY_FORM: Omit<SchoolNews, 'id'> = {
   tanggal: TODAY_ISO,
   penulis: 'Humas SMK Al Hikmah',
   gambarUrl: IMAGE_PRESETS[0].url,
+  lampiran: [],
   unggulan: false,
   terbit: true,
 };
+
+function compressImageFile(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const objectUrl = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const maxDim = 1200;
+        let { width, height } = img;
+        if (width > maxDim || height > maxDim) {
+          if (width >= height) {
+            height = Math.round((height * maxDim) / width);
+            width = maxDim;
+          } else {
+            width = Math.round((width * maxDim) / height);
+            height = maxDim;
+          }
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          reject(new Error('Canvas tidak tersedia'));
+          return;
+        }
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, width, height);
+        ctx.drawImage(img, 0, 0, width, height);
+        resolve(canvas.toDataURL('image/jpeg', 0.84));
+      } catch (err) {
+        reject(err);
+      } finally {
+        URL.revokeObjectURL(objectUrl);
+      }
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error('Gagal membaca file gambar.'));
+    };
+    img.src = objectUrl;
+  });
+}
+
+function rotateImage90(src: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = img.height;
+        canvas.height = img.width;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          reject(new Error('Canvas tidak tersedia'));
+          return;
+        }
+        ctx.translate(canvas.width / 2, canvas.height / 2);
+        ctx.rotate((90 * Math.PI) / 180);
+        ctx.drawImage(img, -img.width / 2, -img.height / 2);
+        resolve(canvas.toDataURL('image/jpeg', 0.85));
+      } catch {
+        reject(new Error('Gambar eksternal tidak dapat diputar langsung. Unggah foto dari perangkat untuk mengeditnya.'));
+      }
+    };
+    img.onerror = () => {
+      reject(new Error('Gagal memuat gambar untuk diputar.'));
+    };
+    img.src = src;
+  });
+}
+
+function readFileAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        resolve(reader.result);
+      } else {
+        reject(new Error('Gagal membaca file.'));
+      }
+    };
+    reader.onerror = () => reject(new Error('Gagal membaca file.'));
+    reader.readAsDataURL(file);
+  });
+}
 
 export function NewsModule({
   news,
@@ -56,6 +162,9 @@ export function NewsModule({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<Omit<SchoolNews, 'id'>>(EMPTY_FORM);
   const [deleteTarget, setDeleteTarget] = useState<SchoolNews | null>(null);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const [photoError, setPhotoError] = useState<string | null>(null);
+  const [attachmentError, setAttachmentError] = useState<string | null>(null);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -72,12 +181,16 @@ export function NewsModule({
 
   const openAdd = () => {
     setEditingId(null);
-    setForm({ ...EMPTY_FORM, tanggal: TODAY_ISO });
+    setPhotoError(null);
+    setAttachmentError(null);
+    setForm({ ...EMPTY_FORM, tanggal: TODAY_ISO, lampiran: [] });
     setModalOpen(true);
   };
 
   const openEdit = (item: SchoolNews) => {
     setEditingId(item.id);
+    setPhotoError(null);
+    setAttachmentError(null);
     setForm({
       judul: item.judul,
       ringkasan: item.ringkasan,
@@ -86,22 +199,120 @@ export function NewsModule({
       tanggal: item.tanggal,
       penulis: item.penulis,
       gambarUrl: item.gambarUrl,
+      lampiran: item.lampiran ? [...item.lampiran] : [],
       unggulan: item.unggulan,
       terbit: item.terbit,
     });
     setModalOpen(true);
   };
 
+  const handlePhotoUpload = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      setPhotoError('Pilih file gambar (JPG, PNG, atau WebP).');
+      return;
+    }
+    setPhotoError(null);
+    setPhotoBusy(true);
+    try {
+      const dataUrl = await compressImageFile(file);
+      setForm((prev) => ({ ...prev, gambarUrl: dataUrl }));
+    } catch (err) {
+      setPhotoError(err instanceof Error ? err.message : 'Gagal memproses foto.');
+    } finally {
+      setPhotoBusy(false);
+    }
+  };
+
+  const handleRotatePhoto = async () => {
+    if (!form.gambarUrl) return;
+    setPhotoError(null);
+    setPhotoBusy(true);
+    try {
+      const rotated = await rotateImage90(form.gambarUrl);
+      setForm((prev) => ({ ...prev, gambarUrl: rotated }));
+    } catch (err) {
+      setPhotoError(
+        err instanceof Error
+          ? err.message
+          : 'Foto ini tidak dapat diputar langsung. Silakan unggah ulang foto.'
+      );
+    } finally {
+      setPhotoBusy(false);
+    }
+  };
+
+  const handleAttachmentUpload = async (e: ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files ?? []);
+    e.target.value = '';
+    if (files.length === 0) return;
+    setAttachmentError(null);
+
+    const added: NewsAttachment[] = [];
+    for (const file of files) {
+      if (file.size > MAX_ATTACHMENT_BYTES) {
+        setAttachmentError(
+          `Ukuran file "${file.name}" (${formatFileSize(file.size)}) melebihi batas maksimal 1.5 MB.`
+        );
+        continue;
+      }
+      try {
+        const dataUrl = await readFileAsDataUrl(file);
+        added.push({
+          id: `att-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          nama: file.name,
+          tipe: file.type || 'application/octet-stream',
+          ukuran: file.size,
+          dataUrl,
+        });
+      } catch {
+        setAttachmentError(`Gagal membaca file "${file.name}".`);
+      }
+    }
+
+    if (added.length > 0) {
+      setForm((prev) => ({
+        ...prev,
+        lampiran: [...(prev.lampiran ?? []), ...added],
+      }));
+    }
+  };
+
+  const handleRenameAttachment = (id: string, namaBaru: string) => {
+    setForm((prev) => ({
+      ...prev,
+      lampiran: (prev.lampiran ?? []).map((att) =>
+        att.id === id ? { ...att, nama: namaBaru } : att
+      ),
+    }));
+  };
+
+  const handleRemoveAttachment = (id: string) => {
+    setForm((prev) => ({
+      ...prev,
+      lampiran: (prev.lampiran ?? []).filter((att) => att.id !== id),
+    }));
+  };
+
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     if (!form.judul.trim() || !form.ringkasan.trim()) return;
+    const cleanedAttachments = (form.lampiran ?? []).filter((att) => att.nama.trim().length > 0);
+    const payload: Omit<SchoolNews, 'id'> = {
+      ...form,
+      lampiran: cleanedAttachments,
+    };
     if (editingId) {
-      onUpdate(editingId, form);
+      onUpdate(editingId, payload);
     } else {
-      onAdd(form);
+      onAdd(payload);
     }
     setModalOpen(false);
   };
+
+  const attachments = form.lampiran ?? [];
 
   return (
     <div className="space-y-5">
@@ -178,99 +389,107 @@ export function NewsModule({
                   </td>
                 </tr>
               ) : (
-                filtered.map((item) => (
-                  <tr key={item.id} className="hover:bg-slate-50/70">
-                    <td className="px-4 py-3.5">
-                      <div className="flex items-start gap-3">
-                        <div className="flex h-12 w-16 shrink-0 items-center justify-center overflow-hidden rounded-md border border-slate-200 bg-slate-100">
-                          {item.gambarUrl ? (
-                            <img
-                              src={item.gambarUrl}
-                              alt={item.judul}
-                              referrerPolicy="no-referrer"
-                              className="h-full w-full object-cover"
-                            />
-                          ) : (
-                            <Newspaper className="h-5 w-5 text-slate-400" />
-                          )}
-                        </div>
-                        <div className="min-w-0 max-w-md">
-                          <p className="font-medium text-slate-900">
-                            {item.judul}
-                            {item.unggulan && (
-                              <span className="ml-2 text-xs font-semibold text-blue-700">
-                                · Berita Utama
-                              </span>
+                filtered.map((item) => {
+                  const attCount = item.lampiran?.length ?? 0;
+                  return (
+                    <tr key={item.id} className="hover:bg-slate-50/70">
+                      <td className="px-4 py-3.5">
+                        <div className="flex items-start gap-3">
+                          <div className="flex h-12 w-16 shrink-0 items-center justify-center overflow-hidden rounded-md border border-slate-200 bg-slate-100">
+                            {item.gambarUrl ? (
+                              <img
+                                src={item.gambarUrl}
+                                alt={item.judul}
+                                referrerPolicy="no-referrer"
+                                className="h-full w-full object-cover"
+                              />
+                            ) : (
+                              <Newspaper className="h-5 w-5 text-slate-400" />
                             )}
-                          </p>
-                          <p className="mt-0.5 line-clamp-1 text-xs text-slate-500">
-                            {item.ringkasan}
-                          </p>
+                          </div>
+                          <div className="min-w-0 max-w-md">
+                            <p className="font-medium text-slate-900">
+                              {item.judul}
+                              {item.unggulan && (
+                                <span className="ml-2 text-xs font-semibold text-blue-700">
+                                  · Berita Utama
+                                </span>
+                              )}
+                            </p>
+                            <p className="mt-0.5 line-clamp-1 text-xs text-slate-500">
+                              {item.ringkasan}
+                              {attCount > 0 && (
+                                <span className="ml-1.5 font-medium text-slate-700">
+                                  · {attCount} lampiran
+                                </span>
+                              )}
+                            </p>
+                          </div>
                         </div>
-                      </div>
-                    </td>
-                    <td className="px-4 py-3.5 text-xs font-medium text-slate-700 whitespace-nowrap">
-                      {item.kategori}
-                    </td>
-                    <td className="px-4 py-3.5 font-mono text-xs text-slate-600 tabular-nums whitespace-nowrap">
-                      {formatTanggalIndo(item.tanggal)}
-                    </td>
-                    <td className="px-4 py-3.5 whitespace-nowrap">
-                      <button
-                        type="button"
-                        onClick={() => onUpdate(item.id, { terbit: !item.terbit })}
-                        className={`inline-flex items-center gap-1.5 text-xs font-semibold ${
-                          item.terbit ? 'text-emerald-700' : 'text-slate-400'
-                        }`}
-                      >
-                        {item.terbit ? (
-                          <>
-                            <Eye className="h-3.5 w-3.5" />
-                            Tayang
-                          </>
-                        ) : (
-                          <>
-                            <EyeOff className="h-3.5 w-3.5" />
-                            Draf
-                          </>
-                        )}
-                      </button>
-                    </td>
-                    <td className="px-4 py-3.5 text-right whitespace-nowrap">
-                      <div className="inline-flex items-center gap-1">
+                      </td>
+                      <td className="px-4 py-3.5 text-xs font-medium text-slate-700 whitespace-nowrap">
+                        {item.kategori}
+                      </td>
+                      <td className="px-4 py-3.5 font-mono text-xs text-slate-600 tabular-nums whitespace-nowrap">
+                        {formatTanggalIndo(item.tanggal)}
+                      </td>
+                      <td className="px-4 py-3.5 whitespace-nowrap">
                         <button
                           type="button"
-                          onClick={() => onUpdate(item.id, { unggulan: true, terbit: true })}
-                          title="Jadikan berita utama di halaman depan"
-                          aria-label={`Jadikan utama ${item.judul}`}
-                          className={`rounded-md p-2 transition-colors ${
-                            item.unggulan
-                              ? 'text-amber-600 bg-amber-50'
-                              : 'text-slate-400 hover:bg-slate-100 hover:text-amber-600'
+                          onClick={() => onUpdate(item.id, { terbit: !item.terbit })}
+                          className={`inline-flex items-center gap-1.5 text-xs font-semibold ${
+                            item.terbit ? 'text-emerald-700' : 'text-slate-400'
                           }`}
                         >
-                          <Star className="h-4 w-4" />
+                          {item.terbit ? (
+                            <>
+                              <Eye className="h-3.5 w-3.5" />
+                              Tayang
+                            </>
+                          ) : (
+                            <>
+                              <EyeOff className="h-3.5 w-3.5" />
+                              Draf
+                            </>
+                          )}
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => openEdit(item)}
-                          aria-label={`Edit ${item.judul}`}
-                          className="rounded-md p-2 text-slate-500 hover:bg-slate-100 hover:text-blue-700"
-                        >
-                          <Pencil className="h-4 w-4" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setDeleteTarget(item)}
-                          aria-label={`Hapus ${item.judul}`}
-                          className="rounded-md p-2 text-slate-500 hover:bg-red-50 hover:text-red-600"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))
+                      </td>
+                      <td className="px-4 py-3.5 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => onUpdate(item.id, { unggulan: true, terbit: true })}
+                            title="Jadikan berita utama di halaman depan"
+                            aria-label={`Jadikan utama ${item.judul}`}
+                            className={`rounded-md p-2 transition-colors ${
+                              item.unggulan
+                                ? 'text-amber-600 bg-amber-50'
+                                : 'text-slate-400 hover:bg-slate-100 hover:text-amber-600'
+                            }`}
+                          >
+                            <Star className="h-4 w-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openEdit(item)}
+                            aria-label={`Edit ${item.judul}`}
+                            className="rounded-md p-2 text-slate-500 hover:bg-slate-100 hover:text-blue-700"
+                          >
+                            <Pencil className="h-4 w-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setDeleteTarget(item)}
+                            aria-label={`Hapus ${item.judul}`}
+                            className="rounded-md p-2 text-slate-500 hover:bg-red-50 hover:text-red-600"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>
@@ -280,7 +499,7 @@ export function NewsModule({
       {/* Add/Edit News Modal */}
       {modalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl border border-slate-200 bg-white p-6">
+          <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-xl border border-slate-200 bg-white p-6">
             <div className="flex items-center justify-between border-b border-slate-100 pb-4">
               <h3 className="text-lg font-semibold text-slate-900">
                 {editingId ? 'Ubah Berita Sekolah' : 'Tulis Berita & Informasi Baru'}
@@ -294,7 +513,7 @@ export function NewsModule({
               </button>
             </div>
 
-            <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+            <form onSubmit={handleSubmit} className="mt-5 space-y-5">
               <div>
                 <label className="mb-1 block text-xs font-medium text-slate-700">
                   Judul Berita / Informasi
@@ -345,33 +564,135 @@ export function NewsModule({
                 </div>
               </div>
 
-              <div>
-                <label className="mb-1 block text-xs font-medium text-slate-700">
-                  Foto Sampul Berita
-                </label>
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                  {IMAGE_PRESETS.map((preset) => (
-                    <button
-                      key={preset.url}
-                      type="button"
-                      onClick={() => setForm({ ...form, gambarUrl: preset.url })}
-                      className={`overflow-hidden rounded-lg border text-left transition-colors ${
-                        form.gambarUrl === preset.url
-                          ? 'border-blue-600 ring-2 ring-blue-600/20'
-                          : 'border-slate-200 hover:border-slate-300'
-                      }`}
-                    >
-                      <img
-                        src={preset.url}
-                        alt={preset.label}
-                        referrerPolicy="no-referrer"
-                        className="h-14 w-full object-cover"
-                      />
-                      <span className="block truncate px-2 py-1 text-[11px] font-medium text-slate-700">
-                        {preset.label}
-                      </span>
-                    </button>
-                  ))}
+              {/* Photo Add / Edit Section */}
+              <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="text-xs font-semibold text-slate-900">
+                      Foto Sampul Berita (Tambah atau Edit)
+                    </p>
+                    <p className="text-xs text-slate-500">
+                      Unggah foto baru dari perangkat, putar orientasi, tempel URL, atau pilih galeri
+                    </p>
+                  </div>
+                </div>
+
+                {/* Photo Preview */}
+                <div className="relative h-48 w-full overflow-hidden rounded-lg border border-slate-200 bg-white">
+                  {form.gambarUrl ? (
+                    <img
+                      src={form.gambarUrl}
+                      alt="Pratinjau foto berita"
+                      referrerPolicy="no-referrer"
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <div className="flex h-full flex-col items-center justify-center gap-2 text-slate-400">
+                      <ImagePlus className="h-7 w-7" />
+                      <span className="text-xs">Belum ada foto sampul dipilih</span>
+                    </div>
+                  )}
+                </div>
+
+                {/* Photo Actions */}
+                <div className="flex flex-wrap items-center gap-2">
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-slate-800 whitespace-nowrap shrink-0">
+                    <Upload className="h-3.5 w-3.5" />
+                    {photoBusy
+                      ? 'Memproses...'
+                      : form.gambarUrl
+                        ? 'Ganti Foto'
+                        : 'Tambah Foto'}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={handlePhotoUpload}
+                      disabled={photoBusy}
+                      className="sr-only"
+                    />
+                  </label>
+
+                  {form.gambarUrl && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={handleRotatePhoto}
+                        disabled={photoBusy}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 whitespace-nowrap shrink-0 disabled:opacity-50"
+                      >
+                        <RotateCw className="h-3.5 w-3.5" />
+                        Putar 90°
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPhotoError(null);
+                          setForm((prev) => ({ ...prev, gambarUrl: '' }));
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-red-600 hover:bg-red-50 whitespace-nowrap shrink-0"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        Hapus Foto
+                      </button>
+                    </>
+                  )}
+                </div>
+
+                {photoError && (
+                  <p className="text-xs font-medium text-red-600">{photoError}</p>
+                )}
+
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-600">
+                    Atau edit / tempel URL foto secara manual
+                  </label>
+                  <input
+                    type="text"
+                    value={form.gambarUrl.startsWith('data:') ? '' : form.gambarUrl}
+                    onChange={(e) => {
+                      setPhotoError(null);
+                      setForm({ ...form, gambarUrl: e.target.value });
+                    }}
+                    placeholder={
+                      form.gambarUrl.startsWith('data:')
+                        ? 'Menggunakan foto unggahan perangkat (ketik URL untuk mengganti)'
+                        : 'https://... atau /src/assets/...'
+                    }
+                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-800 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <p className="mb-1.5 text-xs font-medium text-slate-600">
+                    Atau pilih cepat dari galeri sekolah:
+                  </p>
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                    {IMAGE_PRESETS.map((preset) => (
+                      <button
+                        key={preset.url}
+                        type="button"
+                        onClick={() => {
+                          setPhotoError(null);
+                          setForm({ ...form, gambarUrl: preset.url });
+                        }}
+                        className={`overflow-hidden rounded-lg border bg-white text-left transition-colors ${
+                          form.gambarUrl === preset.url
+                            ? 'border-blue-600 ring-2 ring-blue-600/20'
+                            : 'border-slate-200 hover:border-slate-300'
+                        }`}
+                      >
+                        <img
+                          src={preset.url}
+                          alt={preset.label}
+                          referrerPolicy="no-referrer"
+                          className="h-12 w-full object-cover"
+                        />
+                        <span className="block truncate px-2 py-1 text-[11px] font-medium text-slate-700">
+                          {preset.label}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
 
@@ -399,6 +720,82 @@ export function NewsModule({
                   onChange={(e) => setForm({ ...form, konten: e.target.value })}
                   className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
                 />
+              </div>
+
+              {/* File Attachments Section */}
+              <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <p className="text-xs font-semibold text-slate-900">
+                      Lampiran File Berita (Opsional)
+                    </p>
+                    <p className="text-xs text-slate-500">
+                      Sematkan edaran PDF, jadwal, formulir PPDB, atau dokumen pendukung (maks. 1.5 MB/file)
+                    </p>
+                  </div>
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-800 transition-colors hover:border-blue-600 hover:text-blue-700 whitespace-nowrap shrink-0">
+                    <Paperclip className="h-3.5 w-3.5" />
+                    Tambah Lampiran File
+                    <input
+                      type="file"
+                      multiple
+                      accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip,image/*"
+                      onChange={handleAttachmentUpload}
+                      className="sr-only"
+                    />
+                  </label>
+                </div>
+
+                {attachmentError && (
+                  <p className="text-xs font-medium text-red-600">{attachmentError}</p>
+                )}
+
+                {attachments.length === 0 ? (
+                  <p className="rounded-lg border border-dashed border-slate-200 bg-white px-4 py-4 text-center text-xs text-slate-400">
+                    Belum ada file dilampirkan. Pengunjung dapat mengunduh lampiran saat membaca berita.
+                  </p>
+                ) : (
+                  <div className="divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white">
+                    {attachments.map((att) => (
+                      <div
+                        key={att.id}
+                        className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 sm:flex-nowrap"
+                      >
+                        <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                          <FileText className="h-4 w-4 shrink-0 text-blue-700" />
+                          <input
+                            type="text"
+                            value={att.nama}
+                            onChange={(e) => handleRenameAttachment(att.id, e.target.value)}
+                            aria-label="Nama tampilan file lampiran"
+                            className="w-full min-w-0 rounded border border-transparent bg-transparent px-1.5 py-0.5 text-xs font-medium text-slate-800 hover:border-slate-200 focus:border-blue-600 focus:bg-slate-50 focus:outline-none"
+                          />
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span className="font-mono text-[11px] text-slate-500 tabular-nums">
+                            {formatFileSize(att.ukuran)}
+                          </span>
+                          <a
+                            href={att.dataUrl}
+                            download={att.nama}
+                            title={`Unduh ${att.nama}`}
+                            className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100 hover:text-blue-700"
+                          >
+                            <Download className="h-3.5 w-3.5" />
+                          </a>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveAttachment(att.id)}
+                            aria-label={`Hapus lampiran ${att.nama}`}
+                            className="rounded-md p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
               <div className="flex flex-wrap items-center gap-6 pt-1">
@@ -432,7 +829,8 @@ export function NewsModule({
                 </button>
                 <button
                   type="submit"
-                  className="rounded-lg bg-blue-700 px-4 py-2 text-sm font-medium text-white hover:bg-blue-800"
+                  disabled={photoBusy}
+                  className="rounded-lg bg-blue-700 px-4 py-2 text-sm font-medium text-white hover:bg-blue-800 disabled:opacity-50"
                 >
                   {editingId ? 'Simpan Perubahan' : 'Publikasikan Berita'}
                 </button>

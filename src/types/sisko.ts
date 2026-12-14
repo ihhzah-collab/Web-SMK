@@ -153,6 +153,14 @@ export interface Announcement {
 
 export type NewsCategory = 'Berita' | 'Prestasi' | 'Agenda' | 'PPDB';
 
+export interface NewsAttachment {
+  id: string;
+  nama: string;
+  tipe: string;
+  ukuran: number;
+  dataUrl: string;
+}
+
 export interface SchoolNews {
   id: string;
   judul: string;
@@ -162,6 +170,7 @@ export interface SchoolNews {
   tanggal: string;
   penulis: string;
   gambarUrl: string;
+  lampiran?: NewsAttachment[];
   unggulan: boolean;
   terbit: boolean;
 }

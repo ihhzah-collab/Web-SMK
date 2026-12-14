@@ -1,6 +1,6 @@
 # Panduan Deploy Aplikasi SISKO ke Cloudflare
 
-Aplikasi **SISKO (Sistem Informasi Sekolah)** ini dibangun sebagai Single-Page Application (SPA) menggunakan Vite + React dan sudah dilengkapi konfigurasi siap pakai untuk **Cloudflare Pages** maupun **Cloudflare Workers Static Assets** (`wrangler.jsonc`, `public/_redirects`, `public/_headers`).
+Aplikasi **SISKO (Sistem Informasi Sekolah)** ini dibangun sebagai Single-Page Application (SPA) menggunakan Vite + React dan sudah dilengkapi konfigurasi siap pakai untuk **Cloudflare Workers Static Assets** (`wrangler.jsonc`) maupun **Cloudflare Pages** (`public/_headers`).
 
 ---
 
@@ -11,7 +11,7 @@ Aplikasi **SISKO (Sistem Informasi Sekolah)** ini dibangun sebagai Single-Page A
    npm install
    npm run build
    ```
-   Hasil build statis akan masuk ke folder `dist/` (termasuk file `_redirects`, `_headers`, dan gambar di `dist/src/assets/`).
+   Hasil build statis akan masuk ke folder `dist/` (termasuk file `_headers` dan aset di `dist/src/assets/`). Routing SPA ditangani otomatis oleh `"not_found_handling": "single-page-application"` pada `wrangler.jsonc`.
 2. Pastikan Anda memiliki akun Cloudflare gratis atau berbayar di [dash.cloudflare.com](https://dash.cloudflare.com).
 
 ---
@@ -56,11 +56,22 @@ Cocok jika Anda ingin deploy langsung dari komputer tanpa menghubungkan Git:
 
 ---
 
-## Menghubungkan Domain Sekolah (Custom Domain)
+## Menghubungkan Domain Sekolah (`web.smkalhikmah.my.id`)
 
-1. Buka proyek **SISKO** Anda di **Cloudflare Dashboard** → **Custom domains**.
-2. Klik **Set up a custom domain**, masukkan domain/subdomain sekolah (misal: `sisko.smkalhikmahguntur.sch.id`).
-3. Cloudflare akan otomatis membuat record DNS CNAME dan menerbitkan sertifikat SSL/HTTPS gratis.
+Jika muncul error **`DNS_PROBE_FINISHED_NXDOMAIN`**, artinya domain/subdomain belum memiliki catatan DNS yang mengarah ke Worker `web-smk`. Ikuti langkah berikut di **Cloudflare Dashboard**:
+
+1. **Pastikan domain utama aktif di Cloudflare**:
+   - Di Cloudflare Dashboard, cek apakah zona `smkalhikmah.my.id` sudah terdaftar dan berstatus **Active**.
+   - Jika belum, klik **Add a domain** → masukkan `smkalhikmah.my.id`, lalu ganti **Nameserver** di panel registrar domain `.my.id` Anda ke dua nameserver yang diberikan Cloudflare.
+2. **Pasang Custom Domain ke Worker `web-smk`**:
+   - Buka **Workers & Pages** → pilih Worker **`web-smk`**.
+   - Masuk ke tab **Settings** → **Domains & Routes** → klik **+ Add** → pilih **Custom domain**.
+   - Masukkan **`web.smkalhikmah.my.id`** lalu klik **Add domain**.
+   - Cloudflare akan otomatis membuat record DNS dan menerbitkan sertifikat SSL/HTTPS.
+3. **Jika DNS tetap dikelola di registrar/cPanel luar Cloudflare**:
+   - Tambahkan record DNS **CNAME** pada `smkalhikmah.my.id` dengan Name/Host **`web`** dan Target mengarah ke alamat `web-smk.<akun-anda>.workers.dev` (atau gunakan Cloudflare Custom Domain seperti langkah 1–2 agar SSL dan routing bekerja penuh).
+4. **Bersihkan cache DNS perangkat**:
+   - Tunggu propagasi DNS (beberapa menit hingga maksimal 24 jam setelah ubah nameserver), lalu di Windows jalankan `ipconfig /flushdns` di Command Prompt atau akses lewat mode Incognito.
 
 ---
 

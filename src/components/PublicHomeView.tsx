@@ -1,6 +1,8 @@
 import {
   ArrowRight,
   BookOpen,
+  Download,
+  FileText,
   GraduationCap,
   LogIn,
   MapPin,
@@ -10,7 +12,7 @@ import {
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { NewsCategory, SchoolNews, SiskoDatabase, UserAccount } from '../types/sisko';
-import { formatTanggalIndo } from '../utils/formatters';
+import { formatFileSize, formatTanggalIndo } from '../utils/formatters';
 
 interface PublicHomeViewProps {
   db: SiskoDatabase;
@@ -326,6 +328,7 @@ export function PublicHomeView({
                   <div className="flex flex-1 flex-col p-5">
                     <p className="text-xs text-slate-500">
                       {item.kategori} · {formatTanggalIndo(item.tanggal)} · {item.penulis}
+                      {item.lampiran && item.lampiran.length > 0 && ` · ${item.lampiran.length} lampiran`}
                     </p>
                     <h3 className="mt-2 font-display text-base font-semibold leading-snug text-slate-900 group-hover:text-blue-700">
                       {item.judul}
@@ -463,22 +466,36 @@ export function PublicHomeView({
       {selectedNews && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
           <article className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl border border-slate-200 bg-white">
-            <div className="relative h-64 w-full bg-slate-100 sm:h-72">
-              <img
-                src={selectedNews.gambarUrl || CAMPUS_SRC}
-                alt={selectedNews.judul}
-                referrerPolicy="no-referrer"
-                className="h-full w-full object-cover"
-              />
-              <button
-                type="button"
-                onClick={() => setSelectedNews(null)}
-                aria-label="Tutup berita"
-                className="absolute right-4 top-4 rounded-lg bg-white/95 p-2 text-slate-700 shadow-xs hover:bg-white"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
+            {selectedNews.gambarUrl ? (
+              <div className="relative h-64 w-full bg-slate-100 sm:h-72">
+                <img
+                  src={selectedNews.gambarUrl}
+                  alt={selectedNews.judul}
+                  referrerPolicy="no-referrer"
+                  className="h-full w-full object-cover"
+                />
+                <button
+                  type="button"
+                  onClick={() => setSelectedNews(null)}
+                  aria-label="Tutup berita"
+                  className="absolute right-4 top-4 rounded-lg bg-white/95 p-2 text-slate-700 shadow-xs hover:bg-white"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+            ) : (
+              <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
+                <span className="text-xs font-medium text-slate-500">Detail Berita Sekolah</span>
+                <button
+                  type="button"
+                  onClick={() => setSelectedNews(null)}
+                  aria-label="Tutup berita"
+                  className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+            )}
             <div className="p-6 sm:p-8">
               <p className="text-xs font-medium text-blue-700">
                 {selectedNews.kategori} · {formatTanggalIndo(selectedNews.tanggal)} ·{' '}
@@ -493,6 +510,40 @@ export function PublicHomeView({
                   <p key={idx}>{para}</p>
                 ))}
               </div>
+
+              {selectedNews.lampiran && selectedNews.lampiran.length > 0 && (
+                <div className="mt-6 border-t border-slate-100 pt-5">
+                  <h3 className="text-xs font-semibold text-slate-900">
+                    Lampiran Dokumen ({selectedNews.lampiran.length})
+                  </h3>
+                  <div className="mt-3 divide-y divide-slate-200 rounded-lg border border-slate-200 bg-slate-50/70">
+                    {selectedNews.lampiran.map((att) => (
+                      <div
+                        key={att.id}
+                        className="flex items-center justify-between gap-3 px-3.5 py-2.5"
+                      >
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <FileText className="h-4 w-4 shrink-0 text-blue-700" />
+                          <div className="min-w-0">
+                            <p className="truncate text-xs font-medium text-slate-900">{att.nama}</p>
+                            <p className="font-mono text-[11px] text-slate-500 tabular-nums">
+                              {formatFileSize(att.ukuran)}
+                            </p>
+                          </div>
+                        </div>
+                        <a
+                          href={att.dataUrl}
+                          download={att.nama}
+                          className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-800 hover:border-blue-600 hover:text-blue-700 whitespace-nowrap shrink-0"
+                        >
+                          <Download className="h-3.5 w-3.5" />
+                          Unduh
+                        </a>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           </article>
         </div>
