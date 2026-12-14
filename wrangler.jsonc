@@ -1,6 +1,9 @@
 {
   "name": "sisko-akademik",
-  "compatibility_date": "2026-12-14",
+  "compatibility_date": "2026-01-01",
+  "build": {
+    "command": "npm run build"
+  },
   "assets": {
     "directory": "./dist",
     "not_found_handling": "single-page-application"
