@@ -1,0 +1,6 @@
+{
+  "name": "SISKO — Sistem Informasi Sekolah",
+  "description": "Aplikasi Sistem Informasi Sekolah terpadu untuk pengelolaan data siswa, guru, absensi harian, nilai rapor, pembayaran SPP, jadwal pelajaran, dan pengumuman.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
