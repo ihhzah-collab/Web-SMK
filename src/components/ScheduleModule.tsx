@@ -34,7 +34,7 @@ export function ScheduleModule({
   teachers,
   canManageSchedule = true,
   canManageAnnouncements = true,
-  defaultKelas = 'X-A',
+  defaultKelas = 'X TKR 1',
   onAddSchedule,
   onDeleteSchedule,
   onAddAnnouncement,
@@ -48,10 +48,10 @@ export function ScheduleModule({
     hari: 'Senin',
     jamMulai: '07:15',
     jamSelesai: '08:45',
-    kelas: 'X-A',
-    mataPelajaran: 'Matematika',
-    guruNama: teachers[0]?.nama ?? 'Dra. Ratna Kusumawati, M.Pd.',
-    ruang: 'R. 101',
+    kelas: 'X TKR 1',
+    mataPelajaran: 'Pemeliharaan Mesin Kendaraan Ringan',
+    guruNama: teachers[0]?.nama ?? 'H. Eko Prasetyo, S.T.',
+    ruang: 'Bengkel TKR 1',
   });
 
   const [annForm, setAnnForm] = useState<Omit<Announcement, 'id'>>({

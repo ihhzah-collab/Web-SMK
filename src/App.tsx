@@ -31,7 +31,7 @@ import { useSiskoStore } from './hooks/useSiskoStore';
 import { NavTab } from './types/sisko';
 import { ROLE_ALLOWED_TABS, ROLE_LABELS } from './utils/auth';
 
-const CREST_SRC = '/src/assets/images/sisko_school_crest_1797260639564.jpg';
+const CREST_SRC = '/assets/aistudio/logo_smk_kecil_4d4fbca1.png';
 
 const NAV_ITEMS: { id: NavTab; label: string; icon: typeof LayoutDashboard }[] = [
   { id: 'ringkasan', label: 'Ringkasan', icon: LayoutDashboard },

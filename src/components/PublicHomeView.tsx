@@ -19,7 +19,7 @@ interface PublicHomeViewProps {
   onEnterDashboard: () => void;
 }
 
-const CREST_SRC = '/src/assets/images/sisko_school_crest_1797260639564.jpg';
+const CREST_SRC = '/assets/aistudio/logo_smk_kecil_4d4fbca1.png';
 const CAMPUS_SRC = '/src/assets/images/sisko_campus_banner_1797260640953.jpg';
 
 export function PublicHomeView({
@@ -411,6 +411,12 @@ export function PublicHomeView({
                   </dd>
                 </div>
                 <div className="flex justify-between gap-4 py-3">
+                  <dt className="text-slate-500">Program Keahlian</dt>
+                  <dd className="text-right font-medium text-slate-900">
+                    Teknik Kendaraan Ringan · Desain dan Produksi Busana
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-4 py-3">
                   <dt className="text-slate-500">Layanan Tata Usaha</dt>
                   <dd className="text-right text-slate-900">Senin–Jumat, 07.00–15.00 WIB</dd>
                 </div>
@@ -431,7 +437,7 @@ export function PublicHomeView({
       <footer className="border-t border-slate-200 bg-white">
         <div className="mx-auto flex max-w-7xl flex-col justify-between gap-4 px-4 py-8 text-xs text-slate-500 sm:flex-row sm:items-center sm:px-6 lg:px-8">
           <p>
-            © 2026 {db.profile.namaSekolah} · Sistem Informasi Sekolah Terpadu
+            © 2026 {db.profile.namaSekolah} Guntur Demak · NPSN {db.profile.npsn}
           </p>
           <div className="flex items-center gap-5">
             <a href="#berita" className="hover:text-slate-900">

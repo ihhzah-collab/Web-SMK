@@ -16,7 +16,7 @@ import {
 } from '../types/sisko';
 import { INITIAL_SISKO_DATA, TODAY_ISO } from '../data/seedData';
 
-const STORAGE_KEY = 'sisko_akademik_db_v1';
+const STORAGE_KEY = 'sisko_alhikmah_demak_db_v3';
 
 function loadInitialData(): SiskoDatabase {
   try {

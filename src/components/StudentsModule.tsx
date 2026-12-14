@@ -16,7 +16,7 @@ const EMPTY_FORM: Omit<Student, 'id'> = {
   nisn: '',
   nama: '',
   jenisKelamin: 'L',
-  kelas: 'X-A',
+  kelas: 'X TKR 1',
   tanggalLahir: '2010-01-15',
   namaWali: '',
   noHpWali: '',

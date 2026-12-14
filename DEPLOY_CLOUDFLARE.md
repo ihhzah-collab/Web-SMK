@@ -59,7 +59,7 @@ Cocok jika Anda ingin deploy langsung dari komputer tanpa menghubungkan Git:
 ## Menghubungkan Domain Sekolah (Custom Domain)
 
 1. Buka proyek **SISKO** Anda di **Cloudflare Dashboard** → **Custom domains**.
-2. Klik **Set up a custom domain**, masukkan domain/subdomain sekolah (misal: `sisko.sman1hn.sch.id`).
+2. Klik **Set up a custom domain**, masukkan domain/subdomain sekolah (misal: `sisko.smkalhikmahguntur.sch.id`).
 3. Cloudflare akan otomatis membuat record DNS CNAME dan menerbitkan sertifikat SSL/HTTPS gratis.
 
 ---

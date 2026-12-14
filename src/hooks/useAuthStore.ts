@@ -2,8 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { UserAccount, UserRole } from '../types/sisko';
 import { hashPassword } from '../utils/auth';
 
-const USERS_KEY = 'sisko_users_v1';
-const SESSION_KEY = 'sisko_session_user_id_v1';
+const USERS_KEY = 'sisko_alhikmah_users_v3';
+const SESSION_KEY = 'sisko_alhikmah_session_v3';
 
 export interface DemoAccountPreset {
   username: string;
@@ -37,7 +37,7 @@ export const DEFAULT_USER_PRESETS: DemoAccountPreset[] = [
   {
     username: 'siswa',
     defaultPass: 'siswa123',
-    nama: 'Aulia Putri Maharani (X-A)',
+    nama: 'Aulia Putri Maharani (X DPB 1)',
     role: 'siswa',
     linkedStudentId: 'std-01',
   },

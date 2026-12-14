@@ -20,7 +20,7 @@ interface OverviewModuleProps {
   onNavigate: (tab: NavTab) => void;
 }
 
-const CREST_SRC = '/src/assets/images/sisko_school_crest_1797260639564.jpg';
+const CREST_SRC = '/assets/aistudio/logo_smk_kecil_4d4fbca1.png';
 const CAMPUS_SRC = '/src/assets/images/sisko_campus_banner_1797260640953.jpg';
 
 export function OverviewModule({ db, currentUser, onNavigate }: OverviewModuleProps) {

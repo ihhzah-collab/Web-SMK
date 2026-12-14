@@ -33,8 +33,10 @@ export function GradesModule({
   studentScopeId,
   onUpsertGrade,
 }: GradesModuleProps) {
-  const [selectedKelas, setSelectedKelas] = useState<KelasOption>('X-A');
-  const [selectedMapel, setSelectedMapel] = useState<string>('Matematika');
+  const [selectedKelas, setSelectedKelas] = useState<KelasOption>('X TKR 1');
+  const [selectedMapel, setSelectedMapel] = useState<string>(
+    'Pemeliharaan Mesin Kendaraan Ringan'
+  );
   const [selectedSemester, setSelectedSemester] = useState<string>('Ganjil 2026/2027');
   const [raporStudent, setRaporStudent] = useState<Student | null>(null);
 

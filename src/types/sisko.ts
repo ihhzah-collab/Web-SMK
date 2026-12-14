@@ -23,32 +23,33 @@ export type NavTab =
   | 'pengaturan';
 
 export type KelasOption =
-  | 'X-A'
-  | 'X-B'
-  | 'XI-IPA-1'
-  | 'XI-IPS-1'
-  | 'XII-IPA-1'
-  | 'XII-IPS-1';
+  | 'X TKR 1'
+  | 'X DPB 1'
+  | 'XI TKR 1'
+  | 'XI DPB 1'
+  | 'XII TKR 1'
+  | 'XII DPB 1';
 
 export const KELAS_LIST: KelasOption[] = [
-  'X-A',
-  'X-B',
-  'XI-IPA-1',
-  'XI-IPS-1',
-  'XII-IPA-1',
-  'XII-IPS-1',
+  'X TKR 1',
+  'X DPB 1',
+  'XI TKR 1',
+  'XI DPB 1',
+  'XII TKR 1',
+  'XII DPB 1',
 ];
 
 export const MATA_PELAJARAN_LIST = [
+  'Pemeliharaan Mesin Kendaraan Ringan',
+  'Pemeliharaan Sasis & Pemindah Tenaga',
+  'Pemeliharaan Kelistrikan Kendaraan Ringan',
+  'Desain & Pembuatan Pola Busana',
+  'Teknik Menjahit & Produksi Busana',
   'Matematika',
   'Bahasa Indonesia',
   'Bahasa Inggris',
-  'Fisika',
-  'Kimia',
-  'Biologi',
-  'Ekonomi',
-  'Sejarah Indonesia',
-  'Informatika',
+  'Pendidikan Agama Islam',
+  'Produk Kreatif & Kewirausahaan',
 ] as const;
 
 export type AttendanceStatus = 'Hadir' | 'Sakit' | 'Izin' | 'Alfa';

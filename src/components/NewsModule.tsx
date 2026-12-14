@@ -14,19 +14,19 @@ interface NewsModuleProps {
 
 const IMAGE_PRESETS = [
   {
-    label: 'Penghargaan & Prestasi Siswa',
-    url: '/src/assets/images/news_sports_ceremony_1797261765844.jpg',
+    label: 'Bengkel Teknik Kendaraan Ringan',
+    url: '/src/assets/images/tkr_workshop_practice_1797264944868.jpg',
   },
   {
-    label: 'Kegiatan Laboratorium Sains',
-    url: '/src/assets/images/news_science_olympiad_1797261765730.jpg',
+    label: 'Studio Desain & Produksi Busana',
+    url: '/src/assets/images/busana_fashion_studio_1797264945270.jpg',
   },
   {
-    label: 'Perpustakaan & Literasi Sekolah',
+    label: 'Perpustakaan & Literasi',
     url: '/src/assets/images/news_library_study_1797261766961.jpg',
   },
   {
-    label: 'Gedung Utama Kampus Sekolah',
+    label: 'Kampus SMK Al Hikmah',
     url: '/src/assets/images/sisko_campus_banner_1797260640953.jpg',
   },
 ];
@@ -37,7 +37,7 @@ const EMPTY_FORM: Omit<SchoolNews, 'id'> = {
   konten: '',
   kategori: 'Berita',
   tanggal: TODAY_ISO,
-  penulis: 'Humas Sekolah',
+  penulis: 'Humas SMK Al Hikmah',
   gambarUrl: IMAGE_PRESETS[0].url,
   unggulan: false,
   terbit: true,

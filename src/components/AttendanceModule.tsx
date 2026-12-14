@@ -34,7 +34,7 @@ export function AttendanceModule({
   onMarkAllPresent,
 }: AttendanceModuleProps) {
   const [selectedDate, setSelectedDate] = useState(TODAY_ISO);
-  const [selectedKelas, setSelectedKelas] = useState<KelasOption>('X-A');
+  const [selectedKelas, setSelectedKelas] = useState<KelasOption>('X TKR 1');
 
   // Student personal attendance history view
   const scopedStudent = useMemo(
