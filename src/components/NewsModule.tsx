@@ -13,12 +13,13 @@ import {
   Star,
   Trash2,
   Upload,
+  Video,
   X,
 } from 'lucide-react';
 import { ChangeEvent, FormEvent, useMemo, useState } from 'react';
 import { TODAY_ISO } from '../data/seedData';
 import { NewsAttachment, NewsCategory, SchoolNews } from '../types/sisko';
-import { formatFileSize, formatTanggalIndo } from '../utils/formatters';
+import { formatFileSize, formatTanggalIndo, parseVideoSource } from '../utils/formatters';
 
 interface NewsModuleProps {
   news: SchoolNews[];
@@ -48,6 +49,7 @@ const IMAGE_PRESETS = [
 ];
 
 const MAX_ATTACHMENT_BYTES = 1.5 * 1024 * 1024; // 1.5 MB per file
+const MAX_VIDEO_BYTES = 2 * 1024 * 1024; // 2 MB per uploaded video
 
 const EMPTY_FORM: Omit<SchoolNews, 'id'> = {
   judul: '',
@@ -57,6 +59,7 @@ const EMPTY_FORM: Omit<SchoolNews, 'id'> = {
   tanggal: TODAY_ISO,
   penulis: 'Humas SMK Al Hikmah',
   gambarUrl: IMAGE_PRESETS[0].url,
+  videoUrl: '',
   lampiran: [],
   unggulan: false,
   terbit: true,
@@ -164,6 +167,8 @@ export function NewsModule({
   const [deleteTarget, setDeleteTarget] = useState<SchoolNews | null>(null);
   const [photoBusy, setPhotoBusy] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
+  const [videoBusy, setVideoBusy] = useState(false);
+  const [videoError, setVideoError] = useState<string | null>(null);
   const [attachmentError, setAttachmentError] = useState<string | null>(null);
 
   const filtered = useMemo(() => {
@@ -182,14 +187,16 @@ export function NewsModule({
   const openAdd = () => {
     setEditingId(null);
     setPhotoError(null);
+    setVideoError(null);
     setAttachmentError(null);
-    setForm({ ...EMPTY_FORM, tanggal: TODAY_ISO, lampiran: [] });
+    setForm({ ...EMPTY_FORM, tanggal: TODAY_ISO, lampiran: [], videoUrl: '' });
     setModalOpen(true);
   };
 
   const openEdit = (item: SchoolNews) => {
     setEditingId(item.id);
     setPhotoError(null);
+    setVideoError(null);
     setAttachmentError(null);
     setForm({
       judul: item.judul,
@@ -199,6 +206,7 @@ export function NewsModule({
       tanggal: item.tanggal,
       penulis: item.penulis,
       gambarUrl: item.gambarUrl,
+      videoUrl: item.videoUrl ?? '',
       lampiran: item.lampiran ? [...item.lampiran] : [],
       unggulan: item.unggulan,
       terbit: item.terbit,
@@ -296,12 +304,39 @@ export function NewsModule({
     }));
   };
 
+  const handleVideoUpload = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!file.type.startsWith('video/')) {
+      setVideoError('Pilih file video (MP4, WebM, atau MOV).');
+      return;
+    }
+    if (file.size > MAX_VIDEO_BYTES) {
+      setVideoError(
+        `Ukuran video (${formatFileSize(file.size)}) melebihi batas unggah 2 MB. Untuk video lebih panjang, tempel tautan YouTube atau URL MP4.`
+      );
+      return;
+    }
+    setVideoError(null);
+    setVideoBusy(true);
+    try {
+      const dataUrl = await readFileAsDataUrl(file);
+      setForm((prev) => ({ ...prev, videoUrl: dataUrl }));
+    } catch {
+      setVideoError('Gagal membaca file video.');
+    } finally {
+      setVideoBusy(false);
+    }
+  };
+
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     if (!form.judul.trim() || !form.ringkasan.trim()) return;
     const cleanedAttachments = (form.lampiran ?? []).filter((att) => att.nama.trim().length > 0);
     const payload: Omit<SchoolNews, 'id'> = {
       ...form,
+      videoUrl: form.videoUrl?.trim() || undefined,
       lampiran: cleanedAttachments,
     };
     if (editingId) {
@@ -313,6 +348,7 @@ export function NewsModule({
   };
 
   const attachments = form.lampiran ?? [];
+  const parsedVideo = parseVideoSource(form.videoUrl);
 
   return (
     <div className="space-y-5">
@@ -418,6 +454,9 @@ export function NewsModule({
                             </p>
                             <p className="mt-0.5 line-clamp-1 text-xs text-slate-500">
                               {item.ringkasan}
+                              {item.videoUrl && (
+                                <span className="ml-1.5 font-medium text-blue-700">· Video</span>
+                              )}
                               {attCount > 0 && (
                                 <span className="ml-1.5 font-medium text-slate-700">
                                   · {attCount} lampiran
@@ -722,6 +761,96 @@ export function NewsModule({
                 />
               </div>
 
+              {/* Video Section */}
+              <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="text-xs font-semibold text-slate-900">
+                      Video Berita (Opsional)
+                    </p>
+                    <p className="text-xs text-slate-500">
+                      Tempel tautan YouTube / Vimeo / URL MP4, atau unggah video singkat (maks. 2 MB)
+                    </p>
+                  </div>
+                </div>
+
+                {parsedVideo && (
+                  <div className="aspect-video w-full overflow-hidden rounded-lg border border-slate-200 bg-slate-950">
+                    {parsedVideo.kind === 'iframe' ? (
+                      <iframe
+                        src={parsedVideo.embedUrl}
+                        title="Pratinjau video berita"
+                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                        allowFullScreen
+                        className="h-full w-full"
+                      />
+                    ) : (
+                      <video
+                        src={parsedVideo.src}
+                        controls
+                        className="h-full w-full object-contain"
+                      />
+                    )}
+                  </div>
+                )}
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-800 transition-colors hover:border-blue-600 hover:text-blue-700 whitespace-nowrap shrink-0">
+                    <Video className="h-3.5 w-3.5" />
+                    {videoBusy
+                      ? 'Memproses video...'
+                      : form.videoUrl
+                        ? 'Ganti File Video'
+                        : 'Unggah Video (MP4/WebM)'}
+                    <input
+                      type="file"
+                      accept="video/mp4,video/webm,video/ogg,video/quicktime"
+                      onChange={handleVideoUpload}
+                      disabled={videoBusy}
+                      className="sr-only"
+                    />
+                  </label>
+
+                  {form.videoUrl && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setVideoError(null);
+                        setForm((prev) => ({ ...prev, videoUrl: '' }));
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-red-600 hover:bg-red-50 whitespace-nowrap shrink-0"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      Hapus Video
+                    </button>
+                  )}
+                </div>
+
+                {videoError && (
+                  <p className="text-xs font-medium text-red-600">{videoError}</p>
+                )}
+
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-600">
+                    Tautan Video (YouTube, Vimeo, atau URL .mp4)
+                  </label>
+                  <input
+                    type="text"
+                    value={form.videoUrl?.startsWith('data:') ? '' : form.videoUrl ?? ''}
+                    onChange={(e) => {
+                      setVideoError(null);
+                      setForm({ ...form, videoUrl: e.target.value });
+                    }}
+                    placeholder={
+                      form.videoUrl?.startsWith('data:')
+                        ? 'Menggunakan video unggahan perangkat (ketik URL untuk mengganti)'
+                        : 'https://www.youtube.com/watch?v=... atau https://.../video.mp4'
+                    }
+                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-800 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none"
+                  />
+                </div>
+              </div>
+
               {/* File Attachments Section */}
               <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/60 p-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
@@ -829,7 +958,7 @@ export function NewsModule({
                 </button>
                 <button
                   type="submit"
-                  disabled={photoBusy}
+                  disabled={photoBusy || videoBusy}
                   className="rounded-lg bg-blue-700 px-4 py-2 text-sm font-medium text-white hover:bg-blue-800 disabled:opacity-50"
                 >
                   {editingId ? 'Simpan Perubahan' : 'Publikasikan Berita'}

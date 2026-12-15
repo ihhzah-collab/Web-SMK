@@ -74,3 +74,58 @@ export function formatFileSize(bytes: number): string {
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
+
+export type ParsedVideoSource =
+  | { kind: 'iframe'; embedUrl: string }
+  | { kind: 'video'; src: string };
+
+export function parseVideoSource(rawUrl?: string): ParsedVideoSource | null {
+  const trimmed = rawUrl?.trim();
+  if (!trimmed) return null;
+
+  if (trimmed.startsWith('data:video/')) {
+    return { kind: 'video', src: trimmed };
+  }
+
+  try {
+    const url = new URL(trimmed);
+    const host = url.hostname.replace(/^www\./, '').toLowerCase();
+
+    if (host === 'youtu.be') {
+      const id = url.pathname.split('/').filter(Boolean)[0];
+      if (id) {
+        return { kind: 'iframe', embedUrl: `https://www.youtube.com/embed/${id}` };
+      }
+    }
+
+    if (host === 'youtube.com' || host === 'm.youtube.com' || host === 'youtube-nocookie.com') {
+      const vParam = url.searchParams.get('v');
+      if (vParam) {
+        return { kind: 'iframe', embedUrl: `https://www.youtube.com/embed/${vParam}` };
+      }
+      const parts = url.pathname.split('/').filter(Boolean);
+      if ((parts[0] === 'embed' || parts[0] === 'shorts' || parts[0] === 'live') && parts[1]) {
+        return { kind: 'iframe', embedUrl: `https://www.youtube.com/embed/${parts[1]}` };
+      }
+    }
+
+    if (host === 'vimeo.com' || host === 'player.vimeo.com') {
+      const parts = url.pathname.split('/').filter(Boolean);
+      const id = parts[parts.length - 1];
+      if (id && /^\d+$/.test(id)) {
+        return { kind: 'iframe', embedUrl: `https://player.vimeo.com/video/${id}` };
+      }
+    }
+
+    if (url.protocol === 'http:' || url.protocol === 'https:') {
+      return { kind: 'video', src: trimmed };
+    }
+  } catch {
+    // Allow relative video paths like /assets/video.mp4
+    if (trimmed.startsWith('/')) {
+      return { kind: 'video', src: trimmed };
+    }
+  }
+
+  return null;
+}

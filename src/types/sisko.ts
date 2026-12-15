@@ -170,6 +170,7 @@ export interface SchoolNews {
   tanggal: string;
   penulis: string;
   gambarUrl: string;
+  videoUrl?: string;
   lampiran?: NewsAttachment[];
   unggulan: boolean;
   terbit: boolean;

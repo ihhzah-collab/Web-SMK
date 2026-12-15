@@ -8,11 +8,12 @@ import {
   MapPin,
   Newspaper,
   Search,
+  Video,
   X,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { NewsCategory, SchoolNews, SiskoDatabase, UserAccount } from '../types/sisko';
-import { formatFileSize, formatTanggalIndo } from '../utils/formatters';
+import { formatFileSize, formatTanggalIndo, parseVideoSource } from '../utils/formatters';
 
 interface PublicHomeViewProps {
   db: SiskoDatabase;
@@ -171,7 +172,7 @@ export function PublicHomeView({
                   onClick={() => setSelectedNews(leadNews)}
                   className="inline-flex items-center gap-2 rounded-lg bg-blue-700 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-800 whitespace-nowrap shrink-0"
                 >
-                  Baca Selengkapnya
+                  {leadNews.videoUrl ? 'Tonton Video & Baca' : 'Baca Selengkapnya'}
                   <ArrowRight className="h-4 w-4" />
                 </button>
               ) : (
@@ -319,6 +320,11 @@ export function PublicHomeView({
                         referrerPolicy="no-referrer"
                         className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
                       />
+                    ) : item.videoUrl ? (
+                      <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-slate-900 text-slate-200">
+                        <Video className="h-8 w-8 text-blue-400" />
+                        <span className="text-xs font-medium">Video Berita</span>
+                      </div>
                     ) : (
                       <div className="flex h-full w-full items-center justify-center bg-slate-100 text-slate-400">
                         <BookOpen className="h-8 w-8" />
@@ -328,6 +334,7 @@ export function PublicHomeView({
                   <div className="flex flex-1 flex-col p-5">
                     <p className="text-xs text-slate-500">
                       {item.kategori} · {formatTanggalIndo(item.tanggal)} · {item.penulis}
+                      {item.videoUrl && ' · Video'}
                       {item.lampiran && item.lampiran.length > 0 && ` · ${item.lampiran.length} lampiran`}
                     </p>
                     <h3 className="mt-2 font-display text-base font-semibold leading-snug text-slate-900 group-hover:text-blue-700">
@@ -505,6 +512,34 @@ export function PublicHomeView({
                 {selectedNews.judul}
               </h2>
               <p className="mt-3 text-sm font-medium text-slate-700">{selectedNews.ringkasan}</p>
+
+              {(() => {
+                const parsedVideo = parseVideoSource(selectedNews.videoUrl);
+                if (!parsedVideo) return null;
+                return (
+                  <div className="mt-5">
+                    <p className="mb-2 text-xs font-semibold text-slate-900">Video Berita</p>
+                    <div className="aspect-video w-full overflow-hidden rounded-lg border border-slate-200 bg-slate-950">
+                      {parsedVideo.kind === 'iframe' ? (
+                        <iframe
+                          src={parsedVideo.embedUrl}
+                          title={selectedNews.judul}
+                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                          allowFullScreen
+                          className="h-full w-full"
+                        />
+                      ) : (
+                        <video
+                          src={parsedVideo.src}
+                          controls
+                          className="h-full w-full object-contain"
+                        />
+                      )}
+                    </div>
+                  </div>
+                );
+              })()}
+
               <div className="mt-5 space-y-4 border-t border-slate-100 pt-5 text-sm leading-relaxed text-slate-600">
                 {selectedNews.konten.split('\n\n').map((para, idx) => (
                   <p key={idx}>{para}</p>
