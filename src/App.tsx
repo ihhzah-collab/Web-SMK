@@ -86,7 +86,26 @@ const TAB_TITLES: Record<NavTab, { title: string; subtitle: string }> = {
 
 export default function App() {
   const {
+    authReady,
+    d1Available,
+    needsAdminSetup,
+    users,
+    currentUser,
+    setRemoteUsers,
+    bootstrapAdmin,
+    login,
+    logout,
+    addUser,
+    toggleUserActive,
+    deleteUser,
+    resetUsersToDefault,
+  } = useAuthStore();
+
+  const {
     db,
+    publicStats,
+    syncError,
+    clearSyncError,
     updateProfile,
     resetDemoData,
     addStudent,
@@ -107,19 +126,12 @@ export default function App() {
     addNews,
     updateNews,
     deleteNews,
-  } = useSiskoStore();
-
-  const {
+  } = useSiskoStore({
     authReady,
-    users,
-    currentUser,
-    login,
-    logout,
-    addUser,
-    toggleUserActive,
-    deleteUser,
-    resetUsersToDefault,
-  } = useAuthStore();
+    d1Available,
+    currentUserId: currentUser?.id ?? null,
+    onRemoteUsersLoaded: setRemoteUsers,
+  });
 
   const [activeTab, setActiveTab] = useState<NavTab>('ringkasan');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -153,6 +165,7 @@ export default function App() {
       <>
         <PublicHomeView
           db={db}
+          publicStats={publicStats}
           currentUser={currentUser}
           onOpenLogin={() => setLoginModalOpen(true)}
           onEnterDashboard={() => setShowPublicPreview(false)}
@@ -160,9 +173,18 @@ export default function App() {
         {loginModalOpen && (
           <LoginModal
             profile={db.profile}
+            d1Available={d1Available}
+            needsAdminSetup={needsAdminSetup}
             onClose={() => setLoginModalOpen(false)}
             onLogin={async (u, p) => {
               const res = await login(u, p);
+              if (res.ok) {
+                setShowPublicPreview(false);
+              }
+              return res;
+            }}
+            onBootstrapAdmin={async (input) => {
+              const res = await bootstrapAdmin(input);
               if (res.ok) {
                 setShowPublicPreview(false);
               }
@@ -335,6 +357,22 @@ export default function App() {
             <p className="text-sm text-slate-500">{currentMeta.subtitle}</p>
           </div>
 
+          {syncError && (
+            <div
+              role="alert"
+              className="no-print mb-5 flex items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700"
+            >
+              <span>{syncError}</span>
+              <button
+                type="button"
+                onClick={clearSyncError}
+                className="rounded px-2 py-0.5 text-red-700 hover:bg-red-100"
+              >
+                Tutup
+              </button>
+            </div>
+          )}
+
           {activeTab === 'ringkasan' && (
             <OverviewModule db={db} currentUser={currentUser} onNavigate={setActiveTab} />
           )}
@@ -420,6 +458,7 @@ export default function App() {
               students={db.students}
               users={users}
               currentUserId={currentUser.id}
+              d1Available={d1Available}
               onUpdateProfile={updateProfile}
               onResetData={resetDemoData}
               onAddUser={addUser}

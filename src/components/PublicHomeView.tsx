@@ -17,6 +17,7 @@ import { formatFileSize, formatTanggalIndo, parseVideoSource } from '../utils/fo
 
 interface PublicHomeViewProps {
   db: SiskoDatabase;
+  publicStats?: { activeStudentsCount: number; teachersCount: number } | null;
   currentUser: UserAccount | null;
   onOpenLogin: () => void;
   onEnterDashboard: () => void;
@@ -27,6 +28,7 @@ const CAMPUS_SRC = '/src/assets/images/sisko_campus_banner_1797260640953.jpg';
 
 export function PublicHomeView({
   db,
+  publicStats,
   currentUser,
   onOpenLogin,
   onEnterDashboard,
@@ -61,7 +63,9 @@ export function PublicHomeView({
     });
   }, [publishedNews, catFilter, search]);
 
-  const activeStudentsCount = db.students.filter((s) => s.status === 'Aktif').length;
+  const activeStudentsCount =
+    publicStats?.activeStudentsCount ?? db.students.filter((s) => s.status === 'Aktif').length;
+  const teachersCount = publicStats?.teachersCount ?? db.teachers.length;
 
   return (
     <div className="min-h-screen bg-white text-slate-900">
@@ -229,7 +233,7 @@ export function PublicHomeView({
           <div className="py-5 sm:px-6">
             <p className="text-xs text-slate-500">Tenaga Pendidik</p>
             <p className="mt-1 font-mono text-2xl font-semibold text-slate-900 tabular-nums">
-              {db.teachers.length}
+              {teachersCount}
             </p>
           </div>
           <div className="py-5 sm:px-6">
@@ -566,14 +570,17 @@ export function PublicHomeView({
                             </p>
                           </div>
                         </div>
-                        <a
-                          href={att.dataUrl}
-                          download={att.nama}
-                          className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-800 hover:border-blue-600 hover:text-blue-700 whitespace-nowrap shrink-0"
-                        >
-                          <Download className="h-3.5 w-3.5" />
-                          Unduh
-                        </a>
+                        {att.dataUrl.startsWith('data:') &&
+                          !/^data:(text\/html|image\/svg\+xml)/i.test(att.dataUrl) && (
+                            <a
+                              href={att.dataUrl}
+                              download={att.nama}
+                              className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-800 hover:border-blue-600 hover:text-blue-700 whitespace-nowrap shrink-0"
+                            >
+                              <Download className="h-3.5 w-3.5" />
+                              Unduh
+                            </a>
+                          )}
                       </div>
                     ))}
                   </div>

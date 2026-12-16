@@ -1,9 +1,16 @@
 import { useCallback, useEffect, useState } from 'react';
+import {
+  bootstrapAdminRemote,
+  checkBackendHealth,
+  loginRemote,
+  logoutRemote,
+  remoteApi,
+  setApiToken,
+} from '../services/api';
 import { UserAccount, UserRole } from '../types/sisko';
 import { hashPassword } from '../utils/auth';
 
 const USERS_KEY = 'sisko_alhikmah_users_v3';
-const SESSION_KEY = 'sisko_alhikmah_session_v3';
 
 export interface DemoAccountPreset {
   username: string;
@@ -63,18 +70,28 @@ async function buildInitialUsers(): Promise<UserAccount[]> {
 
 export function useAuthStore() {
   const [users, setUsers] = useState<UserAccount[]>([]);
-  const [currentUserId, setCurrentUserId] = useState<string | null>(() => {
-    try {
-      return localStorage.getItem(SESSION_KEY);
-    } catch {
-      return null;
-    }
-  });
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+  const [remoteUser, setRemoteUser] = useState<UserAccount | null>(null);
+  const [d1Available, setD1Available] = useState(false);
+  const [needsAdminSetup, setNeedsAdminSetup] = useState(false);
   const [authReady, setAuthReady] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     async function init() {
+      const health = await checkBackendHealth();
+      if (cancelled) return;
+
+      if (health.d1Available) {
+        setD1Available(true);
+        setNeedsAdminSetup(health.needsAdminSetup);
+        setAuthReady(true);
+        return;
+      }
+
+      // Local fallback mode (AI Studio preview or Worker before D1 binding)
+      setD1Available(false);
+      setNeedsAdminSetup(false);
       try {
         const raw = localStorage.getItem(USERS_KEY);
         if (raw) {
@@ -108,22 +125,63 @@ export function useAuthStore() {
   }, []);
 
   useEffect(() => {
-    if (!authReady) return;
+    if (!authReady || d1Available) return;
     try {
       localStorage.setItem(USERS_KEY, JSON.stringify(users));
     } catch {
       // Ignore storage errors
     }
-  }, [users, authReady]);
+  }, [users, authReady, d1Available]);
 
-  const currentUser =
-    users.find((u) => u.id === currentUserId && u.aktif) ?? null;
+  const currentUser = d1Available
+    ? remoteUser
+    : users.find((u) => u.id === currentUserId && u.aktif) ?? null;
+
+  const setRemoteUsers = useCallback((remoteList: Omit<UserAccount, 'passwordHash'>[]) => {
+    setUsers(remoteList.map((u) => ({ ...u, passwordHash: '' })));
+  }, []);
+
+  const bootstrapAdmin = useCallback(
+    async (input: {
+      username: string;
+      nama: string;
+      password: string;
+    }): Promise<{ ok: boolean; error?: string }> => {
+      try {
+        const res = await bootstrapAdminRemote(input);
+        setApiToken(res.token);
+        setRemoteUser({ ...res.user, passwordHash: '' });
+        setNeedsAdminSetup(false);
+        return { ok: true };
+      } catch (err) {
+        return {
+          ok: false,
+          error: err instanceof Error ? err.message : 'Gagal membuat akun administrator.',
+        };
+      }
+    },
+    []
+  );
 
   const login = useCallback(
     async (
       username: string,
       password: string
     ): Promise<{ ok: boolean; error?: string }> => {
+      if (d1Available) {
+        try {
+          const res = await loginRemote(username, password);
+          setApiToken(res.token);
+          setRemoteUser({ ...res.user, passwordHash: '' });
+          return { ok: true };
+        } catch (err) {
+          return {
+            ok: false,
+            error: err instanceof Error ? err.message : 'Gagal masuk ke server D1.',
+          };
+        }
+      }
+
       const normalized = username.trim().toLowerCase();
       const target = users.find((u) => u.username.toLowerCase() === normalized);
       if (!target) {
@@ -137,24 +195,20 @@ export function useAuthStore() {
         return { ok: false, error: 'Kata sandi tidak sesuai.' };
       }
       setCurrentUserId(target.id);
-      try {
-        localStorage.setItem(SESSION_KEY, target.id);
-      } catch {
-        // Ignore storage errors
-      }
       return { ok: true };
     },
-    [users]
+    [d1Available, users]
   );
 
   const logout = useCallback(() => {
-    setCurrentUserId(null);
-    try {
-      localStorage.removeItem(SESSION_KEY);
-    } catch {
-      // Ignore storage errors
+    if (d1Available) {
+      void logoutRemote();
+      setRemoteUser(null);
+      setUsers([]);
+    } else {
+      setCurrentUserId(null);
     }
-  }, []);
+  }, [d1Available]);
 
   const addUser = useCallback(
     async (input: {
@@ -164,6 +218,19 @@ export function useAuthStore() {
       password: string;
       linkedStudentId?: string;
     }): Promise<{ ok: boolean; error?: string }> => {
+      if (d1Available) {
+        try {
+          const res = await remoteApi.addUser(input);
+          setUsers((prev) => [{ ...res.user, passwordHash: '' }, ...prev]);
+          return { ok: true };
+        } catch (err) {
+          return {
+            ok: false,
+            error: err instanceof Error ? err.message : 'Gagal menambahkan akun ke D1.',
+          };
+        }
+      }
+
       const normalized = input.username.trim().toLowerCase();
       if (!normalized || !input.nama.trim() || input.password.length < 4) {
         return { ok: false, error: 'Lengkapi username, nama, dan kata sandi minimal 4 karakter.' };
@@ -184,31 +251,48 @@ export function useAuthStore() {
       setUsers((prev) => [newUser, ...prev]);
       return { ok: true };
     },
-    [users]
+    [d1Available, users]
   );
 
-  const toggleUserActive = useCallback((id: string) => {
-    setUsers((prev) =>
-      prev.map((u) => {
-        if (u.id !== id) return u;
-        return { ...u, aktif: !u.aktif };
-      })
-    );
-  }, []);
+  const toggleUserActive = useCallback(
+    (id: string) => {
+      if (d1Available) {
+        void remoteApi.toggleUserActive(id);
+      }
+      setUsers((prev) =>
+        prev.map((u) => {
+          if (u.id !== id) return u;
+          return { ...u, aktif: !u.aktif };
+        })
+      );
+    },
+    [d1Available]
+  );
 
-  const deleteUser = useCallback((id: string) => {
-    setUsers((prev) => prev.filter((u) => u.id !== id));
-  }, []);
+  const deleteUser = useCallback(
+    (id: string) => {
+      if (d1Available) {
+        void remoteApi.deleteUser(id);
+      }
+      setUsers((prev) => prev.filter((u) => u.id !== id));
+    },
+    [d1Available]
+  );
 
   const resetUsersToDefault = useCallback(async () => {
+    if (d1Available) return;
     const seeded = await buildInitialUsers();
     setUsers(seeded);
-  }, []);
+  }, [d1Available]);
 
   return {
     authReady,
+    d1Available,
+    needsAdminSetup,
     users,
     currentUser,
+    setRemoteUsers,
+    bootstrapAdmin,
     login,
     logout,
     addUser,

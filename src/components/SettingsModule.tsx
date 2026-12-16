@@ -1,5 +1,5 @@
-import { RotateCcw, Save, Trash2, UserPlus, X } from 'lucide-react';
-import { FormEvent, useState } from 'react';
+import { Database, RotateCcw, Save, Trash2, UserPlus, X } from 'lucide-react';
+import { FormEvent, useEffect, useState } from 'react';
 import { SchoolProfile, Student, UserAccount, UserRole } from '../types/sisko';
 import { ROLE_LABELS } from '../utils/auth';
 
@@ -8,6 +8,7 @@ interface SettingsModuleProps {
   students: Student[];
   users: UserAccount[];
   currentUserId: string;
+  d1Available: boolean;
   onUpdateProfile: (profile: SchoolProfile) => void;
   onResetData: () => void;
   onAddUser: (input: {
@@ -27,6 +28,7 @@ export function SettingsModule({
   students,
   users,
   currentUserId,
+  d1Available,
   onUpdateProfile,
   onResetData,
   onAddUser,
@@ -37,6 +39,10 @@ export function SettingsModule({
   const [form, setForm] = useState<SchoolProfile>(profile);
   const [savedNotice, setSavedNotice] = useState(false);
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
+
+  useEffect(() => {
+    setForm(profile);
+  }, [profile]);
 
   const [userModalOpen, setUserModalOpen] = useState(false);
   const [userForm, setUserForm] = useState<{
@@ -87,6 +93,30 @@ export function SettingsModule({
 
   return (
     <div className="max-w-4xl space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-5 py-4">
+        <div className="flex items-center gap-3">
+          <div
+            className={`flex h-9 w-9 items-center justify-center rounded-lg ${
+              d1Available ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'
+            }`}
+          >
+            <Database className="h-4 w-4" />
+          </div>
+          <div>
+            <p className="text-xs font-semibold text-slate-900">
+              {d1Available
+                ? 'Basis Data: Terhubung ke Cloudflare D1'
+                : 'Basis Data: Penyimpanan Lokal Browser'}
+            </p>
+            <p className="text-xs text-slate-500">
+              {d1Available
+                ? 'Seluruh perubahan data sekolah dan akun pengguna tersimpan terpusat di SQLite Cloudflare D1.'
+                : 'Untuk sinkronisasi lintas perangkat, deploy ke Cloudflare Workers dan hubungkan binding D1 (DB).'}
+            </p>
+          </div>
+        </div>
+      </div>
+
       <form
         onSubmit={handleSubmit}
         className="space-y-5 rounded-xl border border-slate-200 bg-white p-6"
@@ -307,7 +337,9 @@ export function SettingsModule({
         <div>
           <h3 className="text-sm font-semibold text-slate-900">Pulihkan Data Awal Sekolah</h3>
           <p className="mt-1 text-xs text-slate-500">
-            Mengembalikan seluruh data siswa, guru, absensi, nilai, tagihan, dan akun bawaan.
+            {d1Available
+              ? 'Mengembalikan data siswa, guru, absensi, nilai, dan tagihan ke data awal (akun pengguna tetap dipertahankan).'
+              : 'Mengembalikan seluruh data siswa, guru, absensi, nilai, tagihan, dan akun bawaan.'}
           </p>
         </div>
         <button
@@ -440,8 +472,9 @@ export function SettingsModule({
           <div className="w-full max-w-sm rounded-xl border border-slate-200 bg-white p-6">
             <h3 className="text-base font-semibold text-slate-900">Konfirmasi Reset Data</h3>
             <p className="mt-2 text-sm text-slate-600">
-              Semua perubahan lokal termasuk data sekolah dan akun pengguna akan dikembalikan ke
-              setelan awal.
+              {d1Available
+                ? 'Seluruh data akademik dan keuangan di Cloudflare D1 akan dikembalikan ke setelan awal. Akun login pengguna tidak dihapus.'
+                : 'Semua perubahan lokal termasuk data sekolah dan akun pengguna akan dikembalikan ke setelan awal.'}
             </p>
             <div className="mt-5 flex justify-end gap-3">
               <button

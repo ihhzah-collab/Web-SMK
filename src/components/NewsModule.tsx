@@ -48,8 +48,8 @@ const IMAGE_PRESETS = [
   },
 ];
 
-const MAX_ATTACHMENT_BYTES = 1.5 * 1024 * 1024; // 1.5 MB per file
-const MAX_VIDEO_BYTES = 2 * 1024 * 1024; // 2 MB per uploaded video
+const MAX_ATTACHMENT_BYTES = 750 * 1024; // 750 KB per file agar aman untuk batas row Cloudflare D1
+const MAX_VIDEO_BYTES = 750 * 1024; // 750 KB per video unggahan; gunakan tautan YouTube/MP4 untuk video panjang
 
 const EMPTY_FORM: Omit<SchoolNews, 'id'> = {
   judul: '',
@@ -260,9 +260,13 @@ export function NewsModule({
 
     const added: NewsAttachment[] = [];
     for (const file of files) {
+      if (/(html|svg|javascript)/i.test(file.type) || /\.(html?|svg)$/i.test(file.name)) {
+        setAttachmentError(`Tipe file "${file.name}" tidak diizinkan demi keamanan.`);
+        continue;
+      }
       if (file.size > MAX_ATTACHMENT_BYTES) {
         setAttachmentError(
-          `Ukuran file "${file.name}" (${formatFileSize(file.size)}) melebihi batas maksimal 1.5 MB.`
+          `Ukuran file "${file.name}" (${formatFileSize(file.size)}) melebihi batas maksimal 750 KB.`
         );
         continue;
       }
@@ -314,7 +318,7 @@ export function NewsModule({
     }
     if (file.size > MAX_VIDEO_BYTES) {
       setVideoError(
-        `Ukuran video (${formatFileSize(file.size)}) melebihi batas unggah 2 MB. Untuk video lebih panjang, tempel tautan YouTube atau URL MP4.`
+        `Ukuran video (${formatFileSize(file.size)}) melebihi batas unggah 750 KB. Untuk video lebih panjang, tempel tautan YouTube atau URL MP4.`
       );
       return;
     }
@@ -769,7 +773,7 @@ export function NewsModule({
                       Video Berita (Opsional)
                     </p>
                     <p className="text-xs text-slate-500">
-                      Tempel tautan YouTube / Vimeo / URL MP4, atau unggah video singkat (maks. 2 MB)
+                      Tempel tautan YouTube / Vimeo / URL MP4, atau unggah video singkat (maks. 750 KB)
                     </p>
                   </div>
                 </div>
@@ -859,7 +863,7 @@ export function NewsModule({
                       Lampiran File Berita (Opsional)
                     </p>
                     <p className="text-xs text-slate-500">
-                      Sematkan edaran PDF, jadwal, formulir PPDB, atau dokumen pendukung (maks. 1.5 MB/file)
+                      Sematkan edaran PDF, jadwal, formulir PPDB, atau dokumen pendukung (maks. 750 KB/file)
                     </p>
                   </div>
                   <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-800 transition-colors hover:border-blue-600 hover:text-blue-700 whitespace-nowrap shrink-0">
@@ -904,14 +908,17 @@ export function NewsModule({
                           <span className="font-mono text-[11px] text-slate-500 tabular-nums">
                             {formatFileSize(att.ukuran)}
                           </span>
-                          <a
-                            href={att.dataUrl}
-                            download={att.nama}
-                            title={`Unduh ${att.nama}`}
-                            className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100 hover:text-blue-700"
-                          >
-                            <Download className="h-3.5 w-3.5" />
-                          </a>
+                          {att.dataUrl.startsWith('data:') &&
+                            !/^data:(text\/html|image\/svg\+xml)/i.test(att.dataUrl) && (
+                              <a
+                                href={att.dataUrl}
+                                download={att.nama}
+                                title={`Unduh ${att.nama}`}
+                                className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100 hover:text-blue-700"
+                              >
+                                <Download className="h-3.5 w-3.5" />
+                              </a>
+                            )}
                           <button
                             type="button"
                             onClick={() => handleRemoveAttachment(att.id)}

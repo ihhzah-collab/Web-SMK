@@ -10,7 +10,11 @@
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
     "deploy:pages": "npm run build && npx wrangler pages deploy dist --project-name=sisko-akademik",
-    "deploy:cf": "npm run build && npx wrangler deploy"
+    "deploy:cf": "npm run build && npx wrangler deploy",
+    "cf:dev": "npm run build && npx wrangler dev",
+    "d1:create": "npx wrangler d1 create sisko-alhikmah-db",
+    "d1:migrate:local": "npx wrangler d1 migrations apply sisko-alhikmah-db --local",
+    "d1:migrate:remote": "npx wrangler d1 migrations apply sisko-alhikmah-db --remote"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
